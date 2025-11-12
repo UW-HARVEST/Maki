@@ -1543,6 +1543,7 @@ namespace cpp2c
                 LocationEnd,
                 ASTKind,
                 ParentLocation;
+            bool IsInStatementBlock = false;
 
             json ExtraInfo = Task.extraInfo;
 
@@ -1618,6 +1619,31 @@ namespace cpp2c
                         ASTKind = "Stmt";
                     }
                     STs.push_back(ST);
+
+                    // Check if this statement/expression is inside a statement block
+                    if (ASTKind == "Stmt" || ASTKind == "Expr")
+                    {
+                        const clang::Stmt *ParentStmt = nullptr;
+                        auto Parents = Ctx.getParents(*ST);
+                        if (!Parents.empty())
+                            ParentStmt = Parents[0].get<clang::Stmt>();
+
+                        while (ParentStmt &&
+                               (llvm::isa<clang::ExprWithCleanups>(ParentStmt) ||
+                                llvm::isa<clang::AttributedStmt>(ParentStmt) ||
+                                llvm::isa<clang::LabelStmt>(ParentStmt)))
+                        {
+                            auto NextParents = Ctx.getParents(*ParentStmt);
+                            if (NextParents.empty())
+                            {
+                                ParentStmt = nullptr;
+                                break;
+                            }
+                            ParentStmt = NextParents[0].get<clang::Stmt>();
+                        }
+
+                        IsInStatementBlock = ParentStmt && llvm::isa<clang::CompoundStmt>(ParentStmt);
+                    }
 
                     // Parent location of this node
                     auto Parents = Ctx.getParents(*ST);
@@ -1718,6 +1744,8 @@ namespace cpp2c
                         ASTKind = "Stmts";
                         STs = PossibleSTs;
 
+                        IsInStatementBlock = true;
+
                         // Common parent location
                         auto Parent = Ctx.getParents(*STs[0])[0];
                         clang::SourceLocation PL;
@@ -1799,6 +1827,7 @@ namespace cpp2c
             JSON_ADD_PROPERTY(ASTKind);
             JSON_ADD_PROPERTY(IsLValue);
             JSON_ADD_PROPERTY(ParentLocation);
+            JSON_ADD_PROPERTY(IsInStatementBlock);
             properties["ExtraInfo"] = ExtraInfo; // This one needs no conversion
 
             #undef ADD_PROPERTY
