@@ -9,7 +9,6 @@ CMakeFiles/
 *.cmake
 *.make
 /bin/
-/wrappers/
 trace.txt
 evaluation/config.py
 /note
