@@ -129,21 +129,22 @@ namespace cpp2c
         return pred(T);
     }
 
-    clang::Decl *getTypeDeclOrNull(const clang::Type *T)
-    {
-        if (!T)
-            return nullptr;
+clang::Decl *getTypeDeclOrNull(const clang::Type *T)
+{
+    if (!T)
+        return nullptr;
 
-        if (auto TD = clang::dyn_cast<clang::TypedefType>(T))
-            return TD->getDecl();
-        else if (auto TD = clang::dyn_cast<clang::TagType>(T))
-            return TD->getDecl();
-        else if (auto ET = clang::dyn_cast<clang::ElaboratedType>(T))
-            return getTypeDeclOrNull(ET->desugar().getTypePtrOrNull());
-        else
-            return nullptr;
-    }
-
+    if (auto TD = clang::dyn_cast<clang::TypedefType>(T))
+        return TD->getDecl();
+    else if (auto TD = clang::dyn_cast<clang::TagType>(T))
+        return TD->getDecl();
+#if LLVM_VERSION_MAJOR < 22
+    else if (auto ET = clang::dyn_cast<clang::ElaboratedType>(T))
+        return getTypeDeclOrNull(ET->desugar().getTypePtrOrNull());
+#endif
+    else
+        return nullptr;
+}
     // Returns true if any type in T was defined after L
     bool hasTypeDefinedAfter(
         const clang::Type *T,
